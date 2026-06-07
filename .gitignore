@@ -1,0 +1,74 @@
+# ============================================================
+# HotelChannelManager — root .gitignore
+# ============================================================
+
+# ----- Environment files (NEVER commit these) ---------------
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+**/.env
+**/.env.local
+
+# ----- Node dependencies ------------------------------------
+node_modules/
+**/node_modules/
+
+# ----- Build output -----------------------------------------
+dist/
+**/dist/
+build/
+**/build/
+
+# ----- Prisma -----------------------------------------------
+# Generated client (recreated by prisma generate)
+**/node_modules/.prisma/
+# Migration lock is committed, but not sqlite dev databases
+*.db
+*.db-journal
+
+# ----- Logs -------------------------------------------------
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+logs/
+**/logs/
+
+# ----- Runtime / cache --------------------------------------
+.cache/
+**/.cache/
+.vite/
+**/.vite/
+*.tsbuildinfo
+
+# ----- OS files ---------------------------------------------
+.DS_Store
+**/.DS_Store
+Thumbs.db
+**/Thumbs.db
+Desktop.ini
+
+# ----- Editor files -----------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*.suo
+*.user
+.project
+.classpath
+
+# ----- Testing ----------------------------------------------
+coverage/
+**/coverage/
+.nyc_output/
+
+# ----- Misc -------------------------------------------------
+*.pem
+*.key
+*.cert
+.npm/
+.yarn/

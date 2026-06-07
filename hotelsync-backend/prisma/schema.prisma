@@ -1,0 +1,135 @@
+// ---------------------------------------------------------------------------
+// HotelSync — Prisma schema
+// PostgreSQL data model for users, hotels, rooms, iCal sources, bookings and
+// detected conflicts.
+// ---------------------------------------------------------------------------
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum SourceType {
+  AIRBNB
+  BOOKING
+}
+
+enum SyncStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum ConflictSeverity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  hotels       Hotel[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Hotel {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  location  String
+  rooms     Room[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("hotels")
+}
+
+model Room {
+  id        String           @id @default(cuid())
+  hotelId   String
+  hotel     Hotel            @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  name      String
+  type      String?
+  sources   CalendarSource[]
+  bookings  BookingEvent[]
+  conflicts Conflict[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([hotelId])
+  @@map("rooms")
+}
+
+model CalendarSource {
+  id           String     @id @default(cuid())
+  roomId       String
+  room         Room       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  type         SourceType
+  icalUrl      String
+  lastSyncedAt DateTime?
+  syncStatus   SyncStatus @default(PENDING)
+  lastError    String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  // A room should not register the same feed URL twice.
+  @@unique([roomId, icalUrl])
+  @@index([roomId])
+  @@map("calendar_sources")
+}
+
+model BookingEvent {
+  id         String     @id @default(cuid())
+  roomId     String
+  room       Room       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  source     SourceType
+  externalId String // UID extracted from the iCal VEVENT
+  startDate  DateTime
+  endDate    DateTime
+  title      String?
+  guestName  String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  conflictsAsA Conflict[] @relation("ConflictBookingA")
+  conflictsAsB Conflict[] @relation("ConflictBookingB")
+
+  // Deduplication key: a given UID is unique per room + channel.
+  @@unique([roomId, source, externalId])
+  @@index([roomId])
+  @@index([startDate, endDate])
+  @@map("booking_events")
+}
+
+model Conflict {
+  id          String           @id @default(cuid())
+  roomId      String
+  room        Room             @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  bookingAId  String
+  bookingBId  String
+  bookingA    BookingEvent     @relation("ConflictBookingA", fields: [bookingAId], references: [id], onDelete: Cascade)
+  bookingB    BookingEvent     @relation("ConflictBookingB", fields: [bookingBId], references: [id], onDelete: Cascade)
+  description String
+  severity    ConflictSeverity @default(HIGH)
+  resolved    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  // Prevent duplicate conflict rows for the same pair of bookings.
+  @@unique([roomId, bookingAId, bookingBId])
+  @@index([roomId])
+  @@map("conflicts")
+}
